@@ -166,6 +166,14 @@ def bp_decode_qudit(H, s, priors, q, max_iter=50):
     # for each variable, its nonzero (row, coeff) list.
     check_nbrs = [np.nonzero(H[c])[0] for c in range(m)]
     var_nbrs = [np.nonzero(H[:, v])[0] for v in range(n)]
+    check_positions = [
+        [np.searchsorted(var_nbrs[v], c) for v in check_nbrs[c]]
+        for c in range(m)
+    ]
+    var_positions = [
+        [np.searchsorted(check_nbrs[c], v) for c in var_nbrs[v]]
+        for v in range(n)
+    ]
 
     # bit_to_check[v] holds, for each check c in var_nbrs[v] (same order),
     # the current outgoing variable->check message (a length-q vector).
@@ -187,7 +195,7 @@ def bp_decode_qudit(H, s, priors, q, max_iter=50):
             # gather the current variable->check messages arriving at this check,
             # in nbrs order
             msgs = np.array([
-                bit_to_check[v][np.where(var_nbrs[v] == c)[0][0]] for v in nbrs
+                bit_to_check[v][pos] for v, pos in zip(nbrs, check_positions[c])
             ])
             new_check_to_bit.append(_exclude_one_convolution(msgs, coeffs, q, s[c]))
         check_to_bit = new_check_to_bit
@@ -196,7 +204,7 @@ def bp_decode_qudit(H, s, priors, q, max_iter=50):
         for v in range(n):
             nbrs = var_nbrs[v]
             incoming = np.array([
-                check_to_bit[c][np.where(check_nbrs[c] == v)[0][0]] for c in nbrs
+                check_to_bit[c][pos] for c, pos in zip(nbrs, var_positions[v])
             ]) if len(nbrs) else np.zeros((0, q))
             post = priors[v].copy()
             for row in incoming:
@@ -225,7 +233,7 @@ def bp_decode_qudit(H, s, priors, q, max_iter=50):
             if len(nbrs) == 0:
                 continue
             incoming = np.array([
-                check_to_bit[c][np.where(check_nbrs[c] == v)[0][0]] for c in nbrs
+                check_to_bit[c][pos] for c, pos in zip(nbrs, var_positions[v])
             ])
             excl = _exclude_one_elementwise(incoming)
             out = priors[v][None, :] * excl
